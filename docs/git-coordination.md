@@ -11,7 +11,7 @@
 сопровождение. Без native context автоматического возврата нет. Для уже
 разрешённого релиза используется синхронный `--wait --tag <exact-tag>`.
 
-Порядок восстановления и доставки описан в [общем закреплённом контракте](https://github.com/trelio-ru/agent-workspaces-runtime/blob/8952a72a176893254311d9b141f9870d03a39021/docs/git-coordination.md#background-integration-and-chat-follow-up).
+Порядок восстановления и доставки описан в [общем закреплённом контракте](https://github.com/trelio-ru/agent-workspaces-runtime/blob/60f5be5e890c7caf80c7fc77fb4322f4ed9ea18d/docs/git-coordination.md#background-integration-and-chat-follow-up).
 
 ## Инварианты интеграции
 
