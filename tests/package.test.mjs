@@ -299,6 +299,25 @@ test('a lost successful push reply is recovered by exact read-back without a sec
   assert.equal(result.published,true);assert.equal(result.alreadyPublished,false);assert.equal(pushes.length,1);
 });
 
+test('a fresh publish checkout reuses producer bytes and refuses a changed package', async t => {
+  const f = await distributionFixture(t);
+  const retained = path.join(f.directory, 'retained');
+  const prepared = await f.prepare('retained');
+  f.git('push', '-q', 'origin', 'main', 'refs/tags/v0.1.10');
+  const sourceRepository = path.join(f.directory, 'publisher');
+  execFileSync('git', ['clone', '-q', '-b', 'main', f.remote, sourceRepository]);
+  const options = { sourceRepository, shellRepository: f.repository, prepared, payloadDirectory: retained };
+  const manifest = path.join(retained, '.codex-plugin', 'plugin.json');
+  const bytes = await fs.readFile(manifest);
+  await fs.writeFile(manifest, Buffer.concat([bytes, Buffer.from(' ')]));
+  await assert.rejects(publishPluginDistribution(options), /Retained package payload differs/u);
+  assert.equal(f.git('ls-remote', '--refs', 'origin', prepared.distributionRef), '');
+  await fs.writeFile(manifest, bytes);
+  const result = await publishPluginDistribution(options);
+  assert.equal(result.distributionCommit, prepared.distributionCommit);
+  assert.ok((await publishPluginDistribution(options)).alreadyPublished);
+});
+
 test('existing mismatched tags, tampered provenance and unknown delivery never force or replay publication',async t=>{
   const f=await distributionFixture(t),prepared=await f.prepare('blocked');let pushes=0;
   const runGit=(repository,args)=>{if(args[0]==='push')pushes++;return spawnSync('git',['-C',repository,...args]);};
@@ -340,6 +359,9 @@ test('marketplace and tagged workflow publish an existing builder Git source aft
   assert.match(verifier,/git merge-base --is-ancestor "\$GITHUB_SHA" refs\/remotes\/origin\/main/u);
   assert.match(workflow,/\['ubuntu-latest','macos-latest','windows-latest'\]/u);
   assert.match(workflow,/ref: \$\{\{ steps\.shell\.outputs\.revision \}\}/u);
+  assert.match(workflow,/filter: 'all'/u);
+  assert.match(workflow,/needs: \[verified-source, release-package\]/u);
+  assert.match(workflow,/artifact-ids: \$\{\{ needs\.release-package\.outputs\.artifact-id \}\}/u);
   assert.match(workflow,/preparePluginDistribution/u);assert.match(workflow,/publishPluginDistribution/u);
   assert.doesNotMatch(workflow,/npm publish|--force|git push.*main|trelio-backend|SIGNING_KEY/u);
 });

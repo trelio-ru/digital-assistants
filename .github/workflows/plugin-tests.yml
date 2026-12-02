@@ -20,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,6 +66,10 @@ jobs:
           persist-credentials: false
       - name: Require tagged source to belong to main
         run: git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Require a released main ancestor and its complete three-OS gate
         id: gate
         uses: actions/github-script@v7
@@ -71,34 +77,52 @@ jobs:
           script: |
             if (context.repo.owner !== 'trelio-ru' || context.repo.repo !== 'digital-assistants'
                 || !/^refs\/tags\/v\d+\.\d+\.\d+$/.test(context.ref)) throw new Error('Unexpected release identity');
+            const { validateJobs } = await import(require('node:url').pathToFileURL(
+              require('node:path').resolve('node_modules/@trelio/git-coordinator/scripts/git-hosted-ci.mjs')));
             const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
-              ...context.repo, workflow_id: 'plugin-tests.yml', head_sha: context.sha, status: 'success', per_page: 100,
+              ...context.repo, workflow_id: 'plugin-tests.yml', head_sha: context.sha, per_page: 100,
             });
-            const names = ['ubuntu-latest','macos-latest','windows-latest'].map(os => `Plugin package (${os})`);
-            for (const run of runs) {
-              if (run.head_sha !== context.sha || !['push','pull_request'].includes(run.event)
-                  || run.event === 'push' && run.head_branch !== 'main' && !run.head_branch?.startsWith('codex/')) continue;
-              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
-              });
-              if (names.every(name => jobs.some(job => job.name === name && job.conclusion === 'success'))) {
-                core.setOutput('run-id', String(run.id)); return;
-              }
+            const run = runs.filter(run => run.head_sha === context.sha &&
+              (run.event === 'pull_request' || run.event === 'push' &&
+                (run.head_branch === 'main' || run.head_branch?.startsWith('codex/'))))
+              .sort((a, b) => b.id - a.id)[0];
+            if (run?.status !== 'completed' || run.conclusion !== 'success') {
+              throw new Error('Exact successful Linux/macOS/Windows source package gate is required');
             }
-            throw new Error('Exact successful Linux/macOS/Windows source package gate is required');
+            const pages = [];
+            let count = 0;
+            for (let page = 1; ; page++) {
+              const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                ...context.repo, run_id: run.id, filter: 'all', per_page: 25, page,
+              });
+              pages.push(data);
+              count += data.jobs.length;
+              if (count === data.total_count) break;
+              if (data.jobs.length !== 25 || page >= 80) throw Error('Incomplete source package job inventory');
+            }
+            const names = ['ubuntu-latest','macos-latest','windows-latest'].map(os => `Plugin package (${os})`);
+            validateJobs(run, pages, names);
+            const { data: current } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: run.id });
+            if (current.run_attempt !== run.run_attempt || current.status !== 'completed' || current.conclusion !== 'success') {
+              throw Error('Source package gate changed during verification');
+            }
+            core.setOutput('run-id', String(run.id));
 
   release-package:
-    name: Publish installable Git source
+    name: Build and retain installable Git source
     needs: verified-source
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
+    outputs:
+      shell-revision: ${{ steps.shell.outputs.revision }}
+      hook-revision: ${{ steps.shell.outputs.hook-revision }}
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact-digest: ${{ steps.artifact.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -146,7 +170,7 @@ jobs:
         id: artifact
         uses: actions/upload-artifact@v4
         with:
-          name: trelio-digital-assistant-${{ github.ref_name }}
+          name: trelio-digital-assistant-${{ github.ref_name }}-a${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/plugin/
             ${{ runner.temp }}/hook-plugin/
@@ -157,19 +181,64 @@ jobs:
           # Only the builder's closed payload and structural provenance enter
           # this directory. Keep generated .gitattributes for byte-exact clones.
           include-hidden-files: true
-      - name: Create immutable installable ref and read it back once
+
+  publish:
+    name: Publish retained installable Git source
+    needs: [verified-source, release-package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          repository: trelio-ru/agent-workspaces
+          ref: ${{ needs.release-package.outputs.shell-revision }}
+          path: _shared-shell
+          persist-credentials: false
+      - name: Materialize the independent exact hook shell pin
         env:
-          RELEASE_ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
-          RELEASE_ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
+          HOOK_REVISION: ${{ needs.release-package.outputs.hook-revision }}
+        run: |
+          if ! git -C _shared-shell cat-file -e "${HOOK_REVISION}^{commit}" 2>/dev/null; then
+            git -C _shared-shell fetch --depth=1 origin "$HOOK_REVISION"
+          fi
+      - name: Download the immutable producer artifact by ID
+        uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.release-package.outputs.artifact-id }}
+          path: ${{ runner.temp }}/retained
+          merge-multiple: true
+      - name: Create immutable installable refs and read them back
+        env:
+          SOURCE_GATE_RUN_ID: ${{ needs.verified-source.outputs.run-id }}
+          RELEASE_ARTIFACT_ID: ${{ needs.release-package.outputs.artifact-id }}
+          RELEASE_ARTIFACT_DIGEST: ${{ needs.release-package.outputs.artifact-digest }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs/promises';
           import path from 'node:path';
           import {publishPluginDistribution,publishHookDependency} from './scripts/build-plugin.mjs';
-          const prepared=JSON.parse(await fs.readFile(path.join(process.env.RUNNER_TEMP,'distribution.json'),'utf8'));
-          const dependency=JSON.parse(await fs.readFile(path.join(process.env.RUNNER_TEMP,'hook-distribution.json'),'utf8'));
-          const hooks=await publishHookDependency({sourceRepository:process.cwd(),shellRepository:path.resolve('_shared-shell'),sourceCommit:process.env.GITHUB_SHA,dependency});
-          const result=await publishPluginDistribution({sourceRepository:process.cwd(),shellRepository:path.resolve('_shared-shell'),prepared});
+          const retained=path.join(process.env.RUNNER_TEMP,'retained');
+          const sourceGate=JSON.parse(await fs.readFile(path.join(retained,'source-gate.json'),'utf8'));
+          if(sourceGate.sourceCommit!==process.env.GITHUB_SHA||sourceGate.runId!==process.env.SOURCE_GATE_RUN_ID)
+            throw Error('Retained package belongs to another source gate');
+          const prepared=JSON.parse(await fs.readFile(path.join(retained,'distribution.json'),'utf8'));
+          const dependency=JSON.parse(await fs.readFile(path.join(retained,'hook-distribution.json'),'utf8'));
+          if(prepared.sourceCommit!==sourceGate.sourceCommit||prepared.sourceTag!==process.env.GITHUB_REF_NAME)
+            throw Error('Retained package belongs to another tagged source');
+          const shellRepository=path.resolve('_shared-shell');
+          const hooks=await publishHookDependency({sourceRepository:process.cwd(),shellRepository,sourceCommit:sourceGate.sourceCommit,
+            dependency,payloadDirectory:path.join(retained,'hook-plugin')});
+          const result=await publishPluginDistribution({sourceRepository:process.cwd(),shellRepository,prepared,
+            payloadDirectory:path.join(retained,'plugin')});
           await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,JSON.stringify({...result,hooks,artifactId:process.env.RELEASE_ARTIFACT_ID,
             artifactDigest:process.env.RELEASE_ARTIFACT_DIGEST},null,2)+'\n');
           NODE

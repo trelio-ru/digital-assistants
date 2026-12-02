@@ -351,7 +351,7 @@ export async function preparePluginDistribution({ sourceRepository = ROOT, shell
  * This is release glue around native Git, not a plugin/runtime executor. It
  * never force-updates a tag, touches main or installs/trusts anything. A lost
  * push reply is successful only when the exact remote commit is observed. */
-export async function publishPluginDistribution({ sourceRepository = ROOT, shellRepository, prepared, runGit = runDistributionGit }) {
+export async function publishPluginDistribution({ sourceRepository = ROOT, shellRepository, prepared, payloadDirectory, runGit = runDistributionGit }) {
   const keys=['schemaVersion','version','sourceCommit','sourceTag','distributionRef','distributionCommit','tree','sharedShellRevision','integritySha256'];
   if (!prepared || Object.keys(prepared).sort().join(',') !== keys.sort().join(',')
     || prepared.schemaVersion !== 1 || !COMMIT.test(prepared.distributionCommit ?? '') || !COMMIT.test(prepared.tree ?? ''))
@@ -359,9 +359,22 @@ export async function publishPluginDistribution({ sourceRepository = ROOT, shell
   const kind=prepared.distributionRef===`refs/tags/hooks-v${prepared.version}`?'hooks':'assistant';
   const expected = expectedDistribution(sourceRepository,shellRepository,prepared.sourceCommit,prepared.version,kind);
   if (prepared.sourceTag !== expected.sourceTag || prepared.distributionRef !== expected.distributionRef
-    || prepared.sharedShellRevision !== expected.lock.revision || prepared.integritySha256 !== sha256(expected.files.get('package-integrity.json').bytes)
-    || gitScalar(sourceRepository,['rev-parse',`${prepared.distributionCommit}^{tree}`]) !== prepared.tree
-    || writeDistributionTree(sourceRepository,expected.treeFiles) !== prepared.tree
+    || prepared.sharedShellRevision !== expected.lock.revision || prepared.integritySha256 !== sha256(expected.files.get('package-integrity.json').bytes)) {
+    fail('Prepared distribution no longer matches its exact source');
+  }
+  // The publish job uses a fresh checkout. Validate the downloaded producer
+  // bytes against the exact tagged source and locked shell, then reconstruct
+  // the same Git objects without building or running the release tests again.
+  if (payloadDirectory) {
+    for (const [name, entry] of expected.files) {
+      if (!entry.bytes.equals(await fs.readFile(path.join(payloadDirectory,name)))) {
+        fail('Retained package payload differs from the exact source');
+      }
+    }
+  } else if (gitScalar(sourceRepository,['rev-parse',`${prepared.distributionCommit}^{tree}`]) !== prepared.tree) {
+    fail('Prepared distribution no longer matches its exact source');
+  }
+  if (writeDistributionTree(sourceRepository,expected.treeFiles) !== prepared.tree
     // Also pin orphan parents, metadata and public provenance. Matching files
     // alone must not publish a caller-supplied commit/history under this name.
     || writeDistributionCommit(sourceRepository,prepared,kind) !== prepared.distributionCommit) fail('Prepared distribution no longer matches its exact source');
@@ -429,12 +442,12 @@ function verifyLockedHookDependency({sourceRepository,shellRepository,sourceComm
     fail('Stable hook bytes changed; publish a new hook component requiring native review');
 }
 
-export async function publishHookDependency({sourceRepository=ROOT,shellRepository,sourceCommit,dependency,runGit=runDistributionGit}) {
+export async function publishHookDependency({sourceRepository=ROOT,shellRepository,sourceCommit,dependency,payloadDirectory,runGit=runDistributionGit}) {
   if(!dependency||Object.keys(dependency).sort().join(',')!=='mode,prepared')fail('Invalid hook dependency release');
   if(dependency.mode==='publish'){
     if(readHookReleaseLock(sourceRepository,sourceCommit)!==null||dependency.prepared?.sourceCommit!==sourceCommit)
       fail('A locked hook component cannot be republished by a main release');
-    return publishPluginDistribution({sourceRepository,shellRepository,prepared:dependency.prepared,runGit});
+    return publishPluginDistribution({sourceRepository,shellRepository,prepared:dependency.prepared,payloadDirectory,runGit});
   }
   if(dependency.mode!=='retained')fail('Invalid hook dependency release mode');
   verifyLockedHookDependency({sourceRepository,shellRepository,sourceCommit,prepared:dependency.prepared});

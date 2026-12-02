@@ -99,6 +99,11 @@ entry/backend не устанавливать и не объявлять unatten
 
 ## Координация Git и релизных версий
 
+Tagged workflow использует успешные задания исходного SHA из одного run.
+Сборка сохраняет immutable artifact ID. При сбое публикации повторяй publish:
+он загружает тот же артефакт, сверяет содержимое с Git и проверяет immutable
+refs по обычному read-back без повторной сборки пакета.
+
 После commit – `npm run git:integrate`: очередь до fresh fetch/rebase, final CI
 и guarded push/read-back. Вливания идут FIFO перед ожидающим релизом.
 `releaseRole=observer` читает результат исходного тикета. `git:push-main` служит
