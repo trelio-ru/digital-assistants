@@ -1,0 +1,42 @@
+{
+  "name": "trelio-digital-assistant",
+  "version": "0.1.14",
+  "description": "Цифровой ассистент Fippo: привязка к владельцу, работа по задачам и регулярные проверки в общем runtime.",
+  "author": {
+    "name": "Fippo",
+    "url": "https://fippo.to"
+  },
+  "repository": "https://github.com/trelio-ru/digital-assistants",
+  "skills": "./skills/",
+  "onboardingSkill": "./skills/assistant-setup/SKILL.md",
+  "interface": {
+    "displayName": "Цифровой ассистент Fippo",
+    "shortDescription": "Работа по поручениям владельца в Fippo",
+    "longDescription": "Привязывает компьютер цифрового ассистента без входа владельца в Fippo на этом компьютере. Использует общие правила, навыки и рабочие пространства, отдельный чат каждой задачи и регулярные проверки в runtime.",
+    "developerName": "Fippo",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://fippo.to",
+    "composerIcon": "./assets/trelio-assistant-composer-icon.svg",
+    "logo": "./assets/trelio-assistant-logo.svg",
+    "logoDark": "./assets/trelio-assistant-logo-dark.svg",
+    "defaultPrompt": [
+      "Подключи этот компьютер к цифровому ассистенту Fippo."
+    ]
+  },
+  "mcpServers": {
+    "trelio-assistant": {
+      "command": "./scripts/launch-trelio-node",
+      "args": [
+        "./scripts/trelio-host-runtime-loader.mjs",
+        "bridge",
+        "assistant",
+        "mcp"
+      ],
+      "cwd": "."
+    }
+  }
+}
