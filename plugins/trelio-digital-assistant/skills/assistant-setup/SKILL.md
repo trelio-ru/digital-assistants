@@ -1,12 +1,12 @@
 ---
 name: assistant-setup
-description: Pair and verify a Trelio digital-assistant computer, connect its local Telegram/email/MAX accounts and guide source auto-check activation. Distinguish setup from business verification in permanent task chats; not human Trelio OAuth or ordinary task execution.
+description: Pair and verify a Fippo digital-assistant computer, connect its local Telegram/email/MAX accounts and guide source auto-check activation. Distinguish setup from business verification in permanent task chats; not human Fippo OAuth or ordinary task execution.
 ---
 
 # Set up the assistant computer
 
 Use the installed `trelio-assistant` MCP surface and its discovered tool contracts.
-Do not invent methods or substitute the human Trelio MCP when assistant methods
+Do not invent methods or substitute the human Fippo MCP when assistant methods
 are absent. Report the exact missing runtime capability or server error.
 Before the first begin, a ready user request may explicitly authorize one native
 same-computer new-chat handoff when the installed/enabled plugin has no setup
@@ -15,10 +15,10 @@ do not invent that permission or repeat installation. This fallback does not app
 after the six setup/background tools are present and pairing succeeds.
 
 The owner creates a digital assistant and starts computer enrollment from their
-own Trelio profile. The ready setup prompt identifies this enrollment; it does
+own Fippo profile. The ready setup prompt identifies this enrollment; it does
 not authorize work. The trusted runtime creates and privately stores the verifier.
 The owner reviews the exact assistant, computer and pairing code on their own
-device. Do not sign the owner into Trelio on the assistant computer or copy human
+device. Do not sign the owner into Fippo on the assistant computer or copy human
 OAuth, browser cookies or another computer's credentials.
 
 Use only the runtime's protected enrollment and credential storage. Never ask for
@@ -45,7 +45,7 @@ The background runtime checks current company/model policy and task admissions,
 then opens/resumes the permanent chat of an accepted task under its genuine pass
 and observed hook. Actual hook admission is verified there, not by probing task
 tools from setup. Codex sign-in and Hook trust remain human actions. The owner
-configures company permissions and model/effort in Trelio; external-account sign-in
+configures company permissions and model/effort in Fippo; external-account sign-in
 happens locally on the assistant computer. Reuse existing confirmed settings; a setup catalogue gap does not mean
 they are absent. An existing human connection is not transferable. Keep companies
 and provider identities separate; a username alone proves no messenger identity.
@@ -64,7 +64,7 @@ profile below. Never guess rows or ask for internal UUIDs. Read states through
 its refs include labels/links without opening messages.
 
 For state `available`, give this next step: on the owner's device, open
-[Trelio profile](https://trelio.ru/profile/#account-assistants) → this assistant →
+[Fippo profile](https://fippo.to/profile/#account-assistants) → this assistant →
 «Источники сообщений» → the company → that exact source →
 «Использовать для автопроверки». Checks run every five minutes after activation;
 login alone does not enable them. If already `active`, report that setting,

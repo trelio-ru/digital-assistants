@@ -118,6 +118,9 @@ test('installed composition uses only the assistant profile and resolves onboard
   // hooks, even when its extension and the hooks file are otherwise valid.
   await assert.rejects(fs.stat(path.join(root, 'plugin.json')), {code:'ENOENT'});
   await assert.rejects(fs.stat(path.join(root, 'mcp.json')), {code:'ENOENT'});
+  assert.equal(manifest.interface.displayName, 'Цифровой ассистент Fippo');
+  assert.equal(manifest.interface.websiteURL, 'https://fippo.to');
+  assert.deepEqual(manifest.interface.defaultPrompt, ['Подключи этот компьютер к цифровому ассистенту Fippo.']);
   assert.deepEqual(Object.keys(manifest.mcpServers), ['trelio-assistant']);
   const server = manifest.mcpServers['trelio-assistant'];
   assert.deepEqual(server.args.slice(1), ['bridge', 'assistant', 'mcp']);

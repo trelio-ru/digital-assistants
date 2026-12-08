@@ -1,7 +1,7 @@
 {
   "name": "trelio-digital-assistants",
   "interface": {
-    "displayName": "Цифровой ассистент Trelio"
+    "displayName": "Цифровой ассистент Fippo"
   },
   "plugins": [
     {

@@ -192,7 +192,7 @@ Verify the authenticated result independently after the requested submission.
 
 For a NEW personal card, use `request_assistant_action` with
 `operation=create_private_secret`, native metadata and one retained request UUID.
-The owner must approve the exact sealed intent in Trelio. For an empty card the
+The owner must approve the exact sealed intent in Fippo. For an empty card the
 metadata-only `secret_create` continuation applies that decision. An ordinary
 text reply, owner-question locator or agent-authored consent flag is insufficient.
 

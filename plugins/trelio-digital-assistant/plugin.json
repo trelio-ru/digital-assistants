@@ -2,31 +2,31 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "trelio-digital-assistant",
   "version": "0.1.13",
-  "description": "Цифровой ассистент Trelio: привязка к владельцу, работа по задачам и регулярные проверки в общем runtime.",
+  "description": "Цифровой ассистент Fippo: привязка к владельцу, работа по задачам и регулярные проверки в общем runtime.",
   "author": {
-    "name": "Trelio",
-    "url": "https://trelio.ru"
+    "name": "Fippo",
+    "url": "https://fippo.to"
   },
   "repository": "https://github.com/trelio-ru/digital-assistants",
   "extensions": {
     "com.openai": {
       "onboardingSkill": "./skills/assistant-setup/SKILL.md",
       "interface": {
-        "displayName": "Цифровой ассистент Trelio",
-        "shortDescription": "Работа по поручениям владельца в Trelio",
-        "longDescription": "Привязывает компьютер цифрового ассистента без входа владельца в Trelio на этом компьютере. Использует общие правила, навыки и рабочие пространства, отдельный чат каждой задачи и регулярные проверки в runtime.",
-        "developerName": "Trelio",
+        "displayName": "Цифровой ассистент Fippo",
+        "shortDescription": "Работа по поручениям владельца в Fippo",
+        "longDescription": "Привязывает компьютер цифрового ассистента без входа владельца в Fippo на этом компьютере. Использует общие правила, навыки и рабочие пространства, отдельный чат каждой задачи и регулярные проверки в runtime.",
+        "developerName": "Fippo",
         "category": "Productivity",
         "capabilities": [
           "Read",
           "Write"
         ],
-        "websiteURL": "https://trelio.ru",
+        "websiteURL": "https://fippo.to",
         "composerIcon": "./assets/trelio-assistant-composer-icon.svg",
         "logo": "./assets/trelio-assistant-logo.svg",
         "logoDark": "./assets/trelio-assistant-logo-dark.svg",
         "defaultPrompt": [
-          "Настрой этот компьютер цифрового ассистента Trelio."
+          "Подключи этот компьютер к цифровому ассистенту Fippo."
         ]
       }
     }
