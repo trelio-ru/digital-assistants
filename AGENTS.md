@@ -74,6 +74,7 @@ Marketplace main ссылается только на self-contained generated `
 не на неполную source-папку. С 0.1.5 main bundle не владеет hooks. `hooks-vX.Y.Z`
 публикуется тем же native builder и фиксируется `hook-component.lock.json`;
 следующий main release проверяет исходные bytes/provenance без новой публикации.
+В 0.1.14 обновлены название и стартовый запрос main-пакета, hook ref прежний.
 Lock берётся из проверенного публичного release receipt, никогда из VM cache.
 Hook version/pin меняются только при изменении executable bytes или native source
 contract; metadata-only bumps запрещены.
