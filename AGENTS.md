@@ -26,6 +26,8 @@ revision, одинаковая проверка подписи/Node/upgrade ис
   локального Codex без отдельной применимой команды пользователя. Draft/CI packages
   остаются unsigned/неактивными. Синтетические tests не доказывают Windows pilot.
 
+При нехватке машин GitHub действует [частичный локальный прогон](docs/git-coordination.md#нехватка-машин-github).
+
 ## Пакет и проверки
 
 MCP/skills лежат в `plugins/trelio-digital-assistant`; определения hooks – только

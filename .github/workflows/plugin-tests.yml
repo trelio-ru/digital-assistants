@@ -57,6 +57,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
+      statuses: read
     outputs:
       run-id: ${{ steps.gate.outputs.run-id }}
     steps:
@@ -77,7 +79,7 @@ jobs:
           script: |
             if (context.repo.owner !== 'trelio-ru' || context.repo.repo !== 'digital-assistants'
                 || !/^refs\/tags\/v\d+\.\d+\.\d+$/.test(context.ref)) throw new Error('Unexpected release identity');
-            const { validateJobs } = await import(require('node:url').pathToFileURL(
+            const { validateJobs, verifyCapacityJobs } = await import(require('node:url').pathToFileURL(
               require('node:path').resolve('node_modules/@trelio/git-coordinator/scripts/git-hosted-ci.mjs')));
             const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
               ...context.repo, workflow_id: 'plugin-tests.yml', head_sha: context.sha, per_page: 100,
@@ -86,7 +88,7 @@ jobs:
               (run.event === 'pull_request' || run.event === 'push' &&
                 (run.head_branch === 'main' || run.head_branch?.startsWith('codex/'))))
               .sort((a, b) => b.id - a.id)[0];
-            if (run?.status !== 'completed' || run.conclusion !== 'success') {
+            if (run?.status !== 'completed' || run.path !== '.github/workflows/plugin-tests.yml') {
               throw new Error('Exact successful Linux/macOS/Windows source package gate is required');
             }
             const pages = [];
@@ -101,9 +103,15 @@ jobs:
               if (data.jobs.length !== 25 || page >= 80) throw Error('Incomplete source package job inventory');
             }
             const names = ['ubuntu-latest','macos-latest','windows-latest'].map(os => `Plugin package (${os})`);
-            validateJobs(run, pages, names);
+            if (run.conclusion === 'success') validateJobs(run, pages, names);
+            else await verifyCapacityJobs({
+              repo: context.payload.repository.full_name, run, pages, names,
+              supports: job => ['macos-latest', 'ubuntu-latest'].includes(job.labels?.[0])
+                && job.name === 'Plugin package (' + job.labels[0] + ')',
+              get: async endpoint => (await github.request('GET /' + endpoint)).data,
+            });
             const { data: current } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: run.id });
-            if (current.run_attempt !== run.run_attempt || current.status !== 'completed' || current.conclusion !== 'success') {
+            if (current.run_attempt !== run.run_attempt || current.status !== 'completed' || current.conclusion !== run.conclusion) {
               throw Error('Source package gate changed during verification');
             }
             core.setOutput('run-id', String(run.id));
