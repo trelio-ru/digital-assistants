@@ -16,7 +16,7 @@
     "git:check-finished-worktrees": "node scripts/git-finish-worktree.mjs --check",
     "git:push-main": "bash scripts/push-main.sh",
     "git:integrate": "node scripts/git-integrate.mjs",
-    "test:git-coordination": "node --test scripts/git-coordination.test.mjs"
+    "test:git-coordination": "node --test scripts/git-coordination.test.mjs scripts/local-ci-node.test.mjs"
   },
   "devDependencies": {
     "@trelio/git-coordinator": "git+https://github.com/trelio-ru/agent-workspaces-runtime.git#9e7c0da9896a50e89b2836613b2f7614331fb4de",
